@@ -1,0 +1,62 @@
+# UESI 入試英語解析システム
+
+高校・大学入試の英文を解析し、統一JSONで蓄積するローカルアプリです。英文・和訳・段落構造・構文・語彙を検索し、蓄積した解析データからオリジナル教材の作成依頼を組み立てられます。
+
+統一JSON変換AI v0.7.3+bundle.20261207 の解析手順と、入試予想問題生成GPT v0.4.0 の出題設計・採点規格を取り込んでいます。解析と教材執筆は、依頼ZIPを渡したAIやエージェントで行います。アプリはZIPの作成、ローカルの機械検証、登録・検索を担当するため、起動にプラグインのインストールやAPIキーは不要です。
+
+## 起動
+
+Python 3.14 を使用します。
+
+**macOS / Linux**
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-tested.txt
+python -m streamlit run app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3.14 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-tested.txt
+.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+```
+
+表示されたURLを開きます。初回は空のSQLiteから始まります。サンプルとして、オリジナル英文の [解析JSON](tests/fixtures/analysis.json) を「新規解析(JSON)」から登録できます。
+
+## 英文解析から教材作成まで
+
+1. **AI連携 → 英文解析**
+   年度・大問・レベルと、原文照合済みの英文を指定します。過去問PDFを使う場合は、本文の範囲と空所の補完を公式資料で確認してから入力します。「解析依頼ZIP」を展開し、[解析指示](analysis/analysis_prompt_ex.md)、`analysis_request.json`、同梱のスキーマとタグ体系を利用するAIに渡します。返却されたJSONまたは単独のJSONコードブロックを貼り付けます。アプリが原文、語数、段落参照、タグ、出典・年度・レベルを確認します。利用者が内容と保存先を確認すると、選択中のDBに「未監査」として追加します。
+2. **AI連携 → 予想問題作成**
+   選択中のDB、または複数の解析JSONL（合計10 MBまで）から出典・大問を選び、正式な対象名を割り当てます。同じ対象の出典には同じ名前を指定します。単独型・大学群融合型・大学間ハイブリッド型から選択し、必要に応じて重みや次元別参照先、設問の条件を入力します。ZIPには [生成指示](analysis/generate_prompt_ex.md)、採用行のJSONL、対象別の実測語数・段落数・文法タグ等の集計、採点スキーマが入ります。生成AIに渡す過去問資料・JSONLは、利用先で使用できるものを選んでください。
+3. **AI連携 → 採点データ検証**
+   教材の `grading.json` を貼り付けます。任意で `source_profile.json` と `metadata.json` を添えると、教材IDと対象設定を照合します。採点JSONは v1.1.0 と旧 v1.0.0 に対応します。標準の納品は採点JSON、出題プロファイル、メタデータ、問題PDF、解答用紙PDF、解説PDFの6点です。PDFの制作と照合、訳・正答・採点基準の確認は生成側と講師が行います。
+
+## データ仕様と既存DB
+
+- [本文解析スキーマ](schema/schema.json) は `meta`、`text`、`structure`、`grammar_analysis`、`vocab_analysis`、`exam_intent` の6キーです。文法タグは [RGL](schema/tag_system.txt) と [RG](schema/tag_system_rg.txt) から選べます。既存タグはJSONLに原表記で出力します。採点JSONの文法コードはRGです。アプリはタグを機械変換しません。
+- 「新規解析(JSON)」では従来どおり単一JSONを直接追加・更新できます。「閲覧」「DB編集」「文法抜粋」「語彙一覧」「JSONL書き出し」も利用できます。同じ出典・年度・テーマ・文章タイプの再登録は、上書きを指定した場合に更新します。
+- 既定DBは `app.py` と同じ場所の `english_kb.sqlite` です。既存ファイルを `user_dbs/` に置くと、サイドバーで選べます。別の場所を使用する場合は、起動前に環境変数 `UESI_DB_PATH` と `UESI_DB_DIR` を設定できます。
+- SQLiteのバックアップと復元はアプリの停止中に行います。JSONLは本文解析の交換形式です。ローカルの本文ID、確認状態、再利用メモの完全なバックアップにはSQLiteを使用してください。
+
+## コマンドラインで検証
+
+```sh
+python validation.py analysis.json --source passage.txt
+python validate_grading.py grading.json --source-profile source_profile.json --metadata metadata.json
+python -m unittest discover -s tests -v
+```
+
+`--source`、`--source-profile`、`--metadata` は任意です。テストは一時DBを使います。macOSで動作を確認し、GitHub ActionsにはmacOS・Linux・Windowsのテストを設定しています。[GitHub ActionsのPythonテスト手順](https://docs.github.com/en/actions/tutorials/build-and-test-code/python)
+
+## 公開範囲
+
+公開するのはアプリ、公開用に整理した指示書とデータ仕様、オリジナルのサンプルです。公開用ソースにSQLite、入試過去問、作業中の教材、元のプラグイン配布アーカイブは含みません。既存の非公開作業履歴は公開用リポジトリへ移さず、公開用ソースの初回コミットから始めます。
+
+アプリの実行はローカルのループバック接続を前提とします。GitHubでソースを公開した後も、利用者は手元のPCでアプリを起動します。
+
+[MIT License](LICENSE)

@@ -1,0 +1,4 @@
+# Tested direct dependencies; not a full transitive lock file.
+streamlit==1.64.0
+pandas==3.0.6
+jsonschema==4.26.0

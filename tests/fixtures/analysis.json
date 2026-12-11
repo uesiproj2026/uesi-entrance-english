@@ -1,0 +1,86 @@
+{
+  "meta": {
+    "source_exam": "共通テスト英語リーディング第8問・オリジナル模擬／Mina",
+    "year": "",
+    "level_tag": "[KYOTSU]",
+    "topic": "公共図書館の道具貸出と利用機会",
+    "word_count": "102",
+    "text_type": "意見文"
+  },
+  "text": {
+    "passage": "Last term, I wanted to make a small shelf for my room. The wood was affordable, but buying a drill for a single project was not. I eventually borrowed one from a friend. Many people face the same difficulty with gardening or household repairs: they need an item for a day, not for a year. If our public library lent a small selection of tools, people with limited budgets could try useful projects without having to own everything they use. A library already connects people with information. Lending the means to put that information into practice seems like a natural next step.",
+    "jp_translation": "前の学期、私は自分の部屋に小さな棚を作りたいと思いました。木材は手頃な値段でしたが、たった一つの工作のためにドリルを買う余裕はありませんでした。結局、友人から一台借りました。園芸や家の修理で同じ問題に直面する人は大勢います。必要なのは一年間ではなく、一日だけなのです。公共図書館が少数の道具を貸し出せば、予算の限られた人も、使う物をすべて所有しなくても役に立つ作業に挑戦できるでしょう。図書館はすでに人々と情報を結び付けています。その情報を実践に移す手段を貸し出すのは、自然な次の一歩のように思えます。"
+  },
+  "structure": {
+    "paragraph_roles": [
+      {
+        "p": 1,
+        "role": "賛成意見と経験",
+        "summary_en": "Mina supports tool loans because they let people undertake projects without buying costly equipment.",
+        "summary_jp": "ミナは高価な器具を買わずに作業できる点から貸出を支持する。"
+      }
+    ],
+    "logic_relations": []
+  },
+  "grammar_analysis": [
+    {
+      "span_en": "If our public library lent a small selection of tools, people with limited budgets could try useful projects without having to own everything they use.",
+      "tag_ver2": [
+        "RGL5-1",
+        "RGL4-2"
+      ],
+      "explanation_jp": "If ... lent / could try は仮定法過去で、提案が実現した場合を想定する。without having to own は前置詞＋動名詞で「所有する必要なしに」。",
+      "difficulty": "[KYOTSU]"
+    },
+    {
+      "span_en": "Lending the means to put that information into practice seems like a natural next step.",
+      "tag_ver2": [
+        "RGL4-2",
+        "RGL4-1"
+      ],
+      "explanation_jp": "Lending ... practice が主語の動名詞句。to put that information into practice は means の用途を示す不定詞。",
+      "difficulty": "[KYOTSU]"
+    }
+  ],
+  "vocab_analysis": {
+    "keywords": [
+      {
+        "word": "affordable",
+        "level": "[KYOTSU]",
+        "note_jp": "手頃な値段の"
+      },
+      {
+        "word": "drill",
+        "level": "[KYOTSU]",
+        "note_jp": "穴を開けるドリル"
+      },
+      {
+        "word": "budgets",
+        "level": "[KYOTSU]",
+        "note_jp": "使える予算"
+      },
+      {
+        "word": "means",
+        "level": "[KYOTSU]",
+        "note_jp": "ここでは「手段」"
+      }
+    ],
+    "collocations": [
+      {
+        "expr": "put that information into practice",
+        "note_jp": "その情報を実践に移す"
+      },
+      {
+        "expr": "limited budgets",
+        "note_jp": "限られた予算"
+      }
+    ]
+  },
+  "exam_intent": {
+    "why_this_text": "この英文から想定される出題意図は、個人の体験と社会的利点を区別し、賛成の根拠を把握すること。",
+    "likely_question_types": [
+      "意見の要約",
+      "支持理由の特定"
+    ]
+  }
+}
