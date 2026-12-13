@@ -2,6 +2,10 @@
 
 from hashlib import sha256
 import sqlite3
+import json
+
+from codex_workflow import DOCUMENTS, parse_material, run_codex
+from exam_pdf import markdown_pdf
 
 import streamlit as st
 
@@ -23,7 +27,7 @@ def show_errors(errors):
 
 
 def analysis_screen(db_path, save):
-    st.caption("原文を確認し、依頼ZIPを利用するAIに渡してください。返却されたJSONをここで検証・登録します。")
+    st.caption("Codex CLIで解析するか、依頼ZIPを外部AIに渡せます。実行時は入力英文がCodexに送信されます。")
     passage = st.text_area("確認済みの英文", height=170, key="ai_passage")
     a, b, c = st.columns([3, 1, 2])
     source = a.text_input("出典・大問", key="ai_source")
@@ -40,6 +44,12 @@ def analysis_screen(db_path, save):
             st.download_button("解析依頼ZIP", analysis_package(request), "uesi-analysis-request.zip",
                                mime="application/zip", key="ai_analysis_zip")
         except ValueError as exc:
+            st.error(str(exc))
+    if st.button("Codexで英文を解析", disabled=request is None, type="primary"):
+        try:
+            with st.spinner("英文を解析しています…"):
+                st.session_state["ai_returned_analysis"] = run_codex(analysis_package(request))
+        except (OSError, ValueError) as exc:
             st.error(str(exc))
     returned = st.text_area("返却された解析JSON", height=200, key="ai_returned_analysis")
     payload = None
@@ -84,11 +94,13 @@ def generation_screen(db_path, sources, export_selected):
             return
         sources = sorted({location["source_exam"] for _, location in upload_records[0]})
     if not sources:
+        st.button("Codexで作問", disabled=True)
         st.info("出典が記録された解析データを追加してください。")
         return
     source_key = sha256(f"{input_kind}\0{db_path}".encode()).hexdigest()
     selected = st.multiselect("採用する出典・大問", sources, key=f"gen_sources_{source_key}")
     if not selected:
+        st.button("Codexで作問", disabled=True)
         return
     source_targets = {}
     for source in selected:
@@ -115,6 +127,7 @@ def generation_screen(db_path, sources, export_selected):
         placeholder="例　大問3、解答時間15分。確認済みの設問条件があれば出典と一緒に記載。",
     )
     if not all(source_targets.values()):
+        st.button("Codexで作問", disabled=True)
         return
     with st.expander("生成用パッケージ", expanded=True):
         try:
@@ -137,6 +150,61 @@ def generation_screen(db_path, sources, export_selected):
                     f"実測 {words['min']}–{words['max']} 語（中央値 {words['median']:g}）")
         st.download_button("生成依頼ZIP", package, "uesi-generation-request.zip",
                            mime="application/zip", key="ai_generation_zip")
+
+
+        st.caption("実行すると採用した解析データと依頼条件をCodexに送信します。")
+        if st.button("Codexで作問"):
+            try:
+                with st.spinner("参照資料を読み、原稿を作成しています…"):
+                    raw = run_codex(package)
+                st.session_state["exam_result"] = (raw, material_only)
+            except (OSError, ValueError) as exc:
+                st.error(str(exc))
+
+
+def manuscript_screen():
+    result = st.session_state.get("exam_result")
+    documents = {"manual": "自由原稿"}
+    data = {}
+    if result:
+        raw, material_only = result
+        st.download_button("直近の作問結果を保存", raw, "result.json")
+        try:
+            data = parse_material(raw, material_only)
+            documents.update({"material": "素材英文・和訳"} if material_only else DOCUMENTS)
+            if not material_only:
+                grading = data.get("grading")
+                errors = validate_grading(grading)
+                if not errors:
+                    for key in ("source_profile", "metadata"):
+                        errors.extend(validate_companion(grading, data.get(key), key + ".json"))
+                if errors:
+                    show_errors(errors)
+                else:
+                    st.success("採点JSONと関連ファイルの機械検証を通過しました。")
+                    for key in ("grading", "metadata", "source_profile"):
+                        st.download_button(key + ".json", json.dumps(data[key], ensure_ascii=False, indent=2),
+                                           key + ".json", mime="application/json")
+        except (ValueError, RecursionError) as exc:
+            st.error(str(exc))
+    st.caption("各原稿を編集して個別に出力できます。変更後は採点JSONとの対応も確認してください。")
+    for key, label in documents.items():
+        with st.expander(label, expanded=(key == "problem" or (not data and key == "manual") or key == "material")):
+            initial = data.get(key, "") if key != "manual" else ""
+            identity = sha256(initial.encode()).hexdigest()
+            markdown = st.text_area(label + "（Markdown）", initial, height=300, key=f"md_{key}_{identity}")
+            if not markdown.strip():
+                continue
+            st.download_button("Markdownを保存", markdown, key + ".md", key="download_md_" + key)
+            if st.button("PDFを作成", key="build_" + key):
+                try:
+                    st.session_state["pdf_" + key] = (markdown, markdown_pdf(markdown))
+                except (RuntimeError, ValueError) as exc:
+                    st.error(str(exc))
+            saved = st.session_state.get("pdf_" + key)
+            if saved and saved[0] == markdown:
+                st.download_button("PDFを保存", saved[1], key + ".pdf", mime="application/pdf",
+                                   key="download_pdf_" + key)
 
 
 def grading_screen():
@@ -172,5 +240,7 @@ def render_workflows(db_path, sources, export_selected, save):
         analysis_screen(db_path, save)
     with generation:
         generation_screen(db_path, sources, export_selected)
+        st.subheader("原稿編集・PDF出力")
+        manuscript_screen()
     with grading:
         grading_screen()
