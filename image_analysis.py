@@ -9,6 +9,7 @@ from PIL import Image, ImageOps
 import streamlit as st
 
 from codex_workflow import analyze_images
+from question_view import question_label, show_question
 from validation import validate
 from workflows import json_text, model_json
 
@@ -51,21 +52,8 @@ def review_analysis(row, key, save, page_count):
         st.error("\n".join(errors[:20]))
         return
     for question in candidate["questions"]:
-        status = {"official": "公式解答", "proposed": "AI解答例", "unresolved": "未確定"}
-        answer = question["answer"]
-        with st.expander(f"{question['number']} ｜ {question['format']} ｜ {status[answer['status']]}"):
-            st.text(question["prompt"])
-            for choice in question["choices"]:
-                st.text(f"{choice['id']}　{choice['text']}")
-            st.text("解答　" + " ".join(answer["choice_ids"] + [answer["text"]]))
-            for item in question["evidence"]:
-                st.text(f"第{item['paragraph']}段落　{item['quote']}")
-            for step, explanation in enumerate(question["solution_steps"], 1):
-                st.text(f"{step}. {explanation}")
-            for item in question["choice_explanations"]:
-                st.text(f"{item['choice_id']}　{item['explanation']}")
-            for note in question["review_notes"]:
-                st.warning(note)
+        with st.expander(question_label(question)):
+            show_question(question, candidate["text"]["passage"])
     st.download_button("解析JSONを保存", raw, "analysis.json", mime="application/json", key="json_" + key)
     digest = sha256(raw.encode()).hexdigest()
     checked = st.checkbox("画像と英文・出典を照合し、選択中のDBに未監査として登録する",

@@ -46,3 +46,28 @@ class QuestionTests(unittest.TestCase):
         self.question["answer"].update(status="official", choice_ids=["X"])
         self.question["evidence"][0]["paragraph"] = 3
         self.assertGreaterEqual(len(validate(self.row)), 3)
+
+    def test_question_browser(self):
+        import os
+        from streamlit.testing.v1 import AppTest
+
+        second = dict(self.question, id="Q2", number="問2", prompt="Which tool?",
+                      answer={"status": "unresolved", "source": "", "choice_ids": [], "text": ""},
+                      review_notes=["解答欄が不鮮明"])
+        self.row["questions"].append(second)
+        with tempfile.TemporaryDirectory() as folder:
+            db = str(Path(folder) / "test.sqlite")
+            with patch.object(app, "get_db_path", return_value=db):
+                app.insert_or_update_unified_json(self.row, None, False)
+            with patch.dict(os.environ, UESI_DB_PATH=db, UESI_DB_DIR=folder):
+                ui = AppTest.from_file(str(Path(__file__).parents[1] / "app.py")).run(timeout=20)
+                self.assertFalse(ui.exception)
+                self.assertIn("設問・解法", [tab.label for tab in ui.tabs])
+                self.assertIn(self.question["prompt"], [element.value for element in ui.text])
+                self.assertIn("A　借りた道具。", [element.value for element in ui.text])
+                ui.toggle(key="browse_show_answers").set_value(False).run()
+                self.assertNotIn("A　借りた道具。", [element.value for element in ui.text])
+                ui.toggle(key="browse_show_answers").set_value(True)
+                next(w for w in ui.selectbox if w.label == "設問を選択").select_index(1).run()
+                self.assertFalse(ui.exception)
+                self.assertIn("解答欄が不鮮明", [w.value for w in ui.warning])

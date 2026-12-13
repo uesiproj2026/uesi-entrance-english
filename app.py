@@ -9,6 +9,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import pandas as pd
 import streamlit as st
 
+from question_view import browse_questions
 from validation import analysis_errors, grammar_tags
 from workflow_ui import render_workflows
 
@@ -1424,10 +1425,11 @@ def main():
                     f"語数: {p['word_count']}"
                 )
 
-                tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
+                tab1, tab2, questions_tab, tab3, tab4, tab5, tab6 = st.tabs(
                     [
                         "英文",
                         "和訳",
+                        "設問・解法",
                         "文法",
                         "構造",
                         "語彙",
@@ -1440,6 +1442,9 @@ def main():
 
                 with tab2:
                     st.text_area("和訳", p["passage_jp"] or "", height=300)
+
+                with questions_tab:
+                    browse_questions(p)
 
                 with tab3:
                     st.markdown("文法項目")
@@ -1497,9 +1502,6 @@ def main():
                     else:
                         st.info("出題意図がありません。")
 
-                if isinstance(p["meta_json"], dict) and p["meta_json"].get("questions"):
-                    with st.expander("画像から読み取った設問・解法"):
-                        st.json(p["meta_json"]["questions"])
                 rn = detail["reuse_notes"]
                 if rn:
                     st.markdown("再利用メモ")
