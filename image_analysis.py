@@ -1,5 +1,5 @@
 """Automatic image intake and review in the current Streamlit session."""
-from concurrent.futures import ThreadPoolExecutor
+from codex_progress import CodexJob
 from hashlib import sha256
 from io import BytesIO
 from uuid import uuid4
@@ -71,24 +71,20 @@ def image_screen(db_path, save):
         return
     identity = tuple(sha256(item.getvalue()).hexdigest() for item in uploads)
     job = state.get("image_job")
-    retry = st.button("画像を再解析", disabled=bool(job and not job[1].done()))
+    retry = st.button("画像を再解析", disabled=bool(job and not job[1].future.done()))
     if not job or job[0] != identity or retry:
         try:
             pages = prepare_pages(uploads)
         except ValueError as exc:
             st.error(str(exc))
             return
-        executor = ThreadPoolExecutor(max_workers=1)
-        future = executor.submit(analyze_images, pages)
-        executor.shutdown(wait=False)
-        job = (identity, future, uuid4().hex)
+        job = (identity, CodexJob(analyze_images, pages), uuid4().hex)
         state["image_job"] = job
     with st.expander("添付画像を確認"):
         for number, item in enumerate(uploads, 1):
             st.image(item.getvalue(), caption=f"{number}ページ目")
     try:
-        with st.spinner("Codexが画像から英文を読み取り、和訳・構文・語彙を解析しています…"):
-            result = job[1].result()
+        result = job[1].display("Codex 画像解析")
     except (ValueError, OSError, RecursionError) as exc:
         st.error(f"画像解析に失敗しました。{exc}")
         return

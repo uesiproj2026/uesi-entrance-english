@@ -6,6 +6,7 @@ from io import BytesIO
 import json
 import re
 from statistics import median
+from unicodedata import normalize
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from validation import BASE, WORD_PATTERN, count_words, decode_json, grammar_tags, split_paragraphs
@@ -123,6 +124,46 @@ def read_corpora(files):
             shown.append(f"ほか {len(errors) - len(shown)} 件")
         raise ValueError("\n".join(shown))
     return records, reports
+
+
+def search_terms(query):
+    words = normalize("NFKC", query).casefold().split()
+    return list(dict.fromkeys(word for word in words if word != "and"))
+
+
+def searchable_values(value):
+    if isinstance(value, dict):
+        for child in value.values():
+            yield from searchable_values(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from searchable_values(child)
+    elif isinstance(value, (str, int)):
+        yield normalize("NFKC", str(value)).casefold()
+
+
+def search_records(records, terms, levels):
+    matches = []
+    for record, location in records:
+        level = record["meta"].get("level_tag")
+        if levels and level not in levels:
+            continue
+        if terms:
+            fields = "\n".join(searchable_values(record))
+            if not all(term in fields for term in terms):
+                continue
+        matches.append((record, location))
+    return matches
+
+
+def suggested_target(source):
+    # Keep ambiguous labels intact so the user can group them explicitly.
+    university = re.search(r"[一-龥ぁ-んァ-ヶーA-Za-z]+大学", source)
+    if university:
+        return university.group()
+    if "共通テスト" in source:
+        return "共通テスト"
+    return source
 
 
 def object_items(value, key):

@@ -4,6 +4,7 @@ from hashlib import sha256
 import sqlite3
 import json
 
+from codex_progress import CodexJob
 from codex_workflow import DOCUMENTS, parse_material, run_codex
 from exam_pdf import markdown_pdf
 from image_analysis import image_screen
@@ -15,7 +16,7 @@ from validate_grading import validate_companion
 from validation import BASE, read_json
 from workflows import (
     DIMENSIONS, MODES, analysis_package, analysis_request, check_analysis, model_json,
-    prepare_generation, read_corpora,
+    prepare_generation, read_corpora, search_records, search_terms, suggested_target,
 )
 
 MAX_CORPUS_BYTES = 10 * 1024 * 1024
@@ -50,8 +51,8 @@ def analysis_screen(db_path, save):
             st.error(str(exc))
     if st.button("Codexで英文を解析", disabled=request is None, type="primary"):
         try:
-            with st.spinner("英文を解析しています…"):
-                st.session_state["ai_returned_analysis"] = run_codex(analysis_package(request))
+            job = CodexJob(run_codex, analysis_package(request))
+            st.session_state["ai_returned_analysis"] = job.display("Codex 英文解析")
         except (OSError, ValueError) as exc:
             st.error(str(exc))
     returned = st.text_area("返却された解析JSON", height=200, key="ai_returned_analysis")
@@ -78,8 +79,8 @@ def analysis_screen(db_path, save):
             st.error(str(exc))
 
 
-def generation_screen(db_path, sources, export_selected):
-    st.caption("出典を選び、大学・試験ごとの集計と生成指示をまとめてAIに渡せます。")
+def generation_screen(db_path, sources, export_selected, levels):
+    st.caption("検索条件を指定すると、一致した本文が作問対象になります。条件が空の場合は出典から選べます。")
     input_kind = st.radio("参照資料", ["選択中のDB", "解析JSONLファイル"], horizontal=True, key="gen_kind")
     upload_records = None
     if input_kind == "解析JSONLファイル":
@@ -96,26 +97,84 @@ def generation_screen(db_path, sources, export_selected):
             show_errors(str(exc).splitlines())
             return
         sources = sorted({location["source_exam"] for _, location in upload_records[0]})
+        levels = sorted({row["meta"]["level_tag"] for row, _ in upload_records[0]
+                         if isinstance(row["meta"].get("level_tag"), str) and row["meta"]["level_tag"]})
+    source_key = sha256(f"{input_kind}\0{db_path}".encode()).hexdigest()
+    query = st.text_input("AND検索", placeholder="例　立命館大学　2025　環境　RGL3-4",
+                          help="空白または AND で区切った全語を、同じ本文の解析データから部分一致で検索します。",
+                          key="gen_query")
+    selected_levels = st.multiselect("作問用レベルタグ", levels, key="gen_levels_" + source_key,
+                                     help="複数選択するといずれかに一致する本文を使います。")
     if not sources:
         st.button("Codexで作問", disabled=True)
         st.info("出典が記録された解析データを追加してください。")
         return
-    source_key = sha256(f"{input_kind}\0{db_path}".encode()).hexdigest()
-    selected = st.multiselect("採用する出典・大問", sources, key=f"gen_sources_{source_key}")
-    if not selected:
-        st.button("Codexで作問", disabled=True)
+    terms = search_terms(query)
+    if query.strip() and not terms:
+        st.info("AND の前後に検索語を入力してください。")
         return
+    searching = bool(terms or selected_levels)
+    if searching:
+        try:
+            if upload_records is None:
+                content = export_selected(sources, selected_levels)
+                upload_records = read_corpora([("selected-db.jsonl", content)])
+            matches = search_records(upload_records[0], terms, selected_levels)
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            st.error(str(exc))
+            return
+        st.write(f"検索結果　{len(matches)} 件")
+        if not matches:
+            st.info("一致する本文がありません。検索語またはレベルタグを変更してください。")
+            return
+        rows = []
+        for index, (row, _) in enumerate(matches, 1):
+            meta = row["meta"]
+            rows.append({"番号": index, "出典・大問": meta["source_exam"],
+                         "年度": str(meta.get("year") or ""), "レベル": str(meta.get("level_tag") or ""),
+                         "テーマ": str(meta.get("topic") or ""), "本文冒頭": row["text"]["passage"][:70]})
+        st.dataframe(rows, hide_index=True)
+        if st.checkbox("検索結果から個別に選択", key="gen_pick"):
+            choice_key = sha256(json.dumps(rows, ensure_ascii=False).encode()).hexdigest()
+            chosen = st.multiselect("採用する本文番号", range(1, len(rows) + 1), key="gen_rows_" + choice_key)
+            if not chosen:
+                return
+            matches = [matches[number - 1] for number in chosen]
+        records = matches
+        reports = upload_records[1]
+        selected = sorted({location["source_exam"] for _, location in records})
+        categories = {row["meta"]["level_tag"] in ("[HS]", "[HS-ADV]") for row, _ in records
+                      if row["meta"].get("level_tag")}
+        if len(categories) > 1:
+            st.warning("高校入試と大学入試が含まれています。レベルタグか本文番号で一方に絞ってください。")
+            return
+    else:
+        selected = st.multiselect("採用する出典・大問", sources, key=f"gen_sources_{source_key}")
+        if not selected:
+            st.button("Codexで作問", disabled=True)
+            return
     source_targets = {}
-    for source in selected:
-        source_id = sha256(source.encode()).hexdigest()
-        source_targets[source] = st.text_input(
-            f"対象名 — {source}", key=f"gen_target_{source_key}_{source_id}",
-            help="同じ大学・試験の複数出典には、同じ正式名称を指定してください。",
-        ).strip()
+    with st.expander("出典ごとの対象名を確認・変更", expanded=not searching):
+        for source in selected:
+            source_id = sha256(source.encode()).hexdigest()
+            source_targets[source] = st.text_input(
+                f"対象名 — {source}", value=suggested_target(source) if searching else "",
+                key=f"gen_target_{searching}_{source_key}_{source_id}",
+                help="同じ大学・試験の複数出典には、同じ正式名称を指定してください。",
+            ).strip()
     a, b = st.columns(2)
-    high_school = a.selectbox("入試区分", ["大学入試", "高校入試"], key="gen_exam_kind") == "高校入試"
+    if searching and categories:
+        high_school = True in categories
+        a.caption("高校入試" if high_school else "大学入試")
+    else:
+        high_school = a.selectbox("入試区分", ["大学入試", "高校入試"], key="gen_exam_kind") == "高校入試"
+    multiple = len(set(source_targets.values())) > 1
+    default_mode = int(searching and multiple and not high_school)
     mode = b.selectbox("生成モード", list(MODES)[:1] if high_school else list(MODES),
-                       format_func=MODES.get, key="gen_mode")
+                       index=default_mode, format_func=MODES.get, key=f"gen_mode_{default_mode}")
+    if high_school and multiple:
+        st.info("同じ高校入試の資料は「出典ごとの対象名を確認・変更」で対象名を揃えてください。")
+        return
     weights = st.text_area("指定する重み（任意）", placeholder="対象名=割合", key="gen_weights",
                            help="1行に1対象を入力します。空欄は均等配分です。") if mode != "single_university" else ""
     dimensions = {}
@@ -134,11 +193,10 @@ def generation_screen(db_path, sources, export_selected):
         return
     with st.expander("生成用パッケージ", expanded=True):
         try:
-            if upload_records is not None:
+            if not searching:
+                if upload_records is None:
+                    upload_records = read_corpora([("selected-db.jsonl", export_selected(selected, []))])
                 records, reports = upload_records
-            else:
-                reports_name = "selected-db.jsonl"
-                records, reports = read_corpora([(reports_name, export_selected(selected))])
             profile, package = prepare_generation(
                 records, reports, source_targets, mode, weights, dimensions, requirements,
                 material_only, high_school,
@@ -158,8 +216,7 @@ def generation_screen(db_path, sources, export_selected):
         st.caption("実行すると採用した解析データと依頼条件をCodexに送信します。")
         if st.button("Codexで作問"):
             try:
-                with st.spinner("参照資料を読み、原稿を作成しています…"):
-                    raw = run_codex(package)
+                raw = CodexJob(run_codex, package).display("Codex 作問")
                 st.session_state["exam_result"] = (raw, material_only)
             except (OSError, ValueError) as exc:
                 st.error(str(exc))
@@ -237,12 +294,12 @@ def grading_screen():
             st.caption("問題・解説・PDFの一致と、教材としての妥当性は講師が確認します。")
 
 
-def render_workflows(db_path, sources, export_selected, save):
+def render_workflows(db_path, sources, export_selected, save, levels):
     analysis, generation, grading = st.tabs(["英文解析", "予想問題作成", "採点データ検証"])
     with analysis:
         analysis_screen(db_path, save)
     with generation:
-        generation_screen(db_path, sources, export_selected)
+        generation_screen(db_path, sources, export_selected, levels)
         st.subheader("原稿編集・PDF出力")
         manuscript_screen()
     with grading:

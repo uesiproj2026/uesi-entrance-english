@@ -1499,8 +1499,8 @@ def main():
                     st.write(rn)
 
     with tab_workflows:
-        def export_selected(sources):
-            return build_jsonl_filtered(db_path, [], [], None, None, exact_sources=sources)[1]
+        def export_selected(sources, levels):
+            return build_jsonl_filtered(db_path, [], levels, None, None, exact_sources=sources)[1]
 
         def save_analysis(payload):
             passage_id, _ = insert_or_update_unified_json(
@@ -1511,7 +1511,7 @@ def main():
             st.rerun()
 
         render_workflows(db_path, [name for name in exam_choices[1:] if name.strip()],
-                         export_selected, save_analysis)
+                         export_selected, save_analysis, level_choices[1:])
 
     with tab_new:
         st.subheader("新規JSONの追加/更新")
