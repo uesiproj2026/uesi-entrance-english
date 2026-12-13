@@ -60,9 +60,56 @@ def schema_errors(value, spec, path='$'):
             errors.extend(schema_errors(item, spec['items'], f'{path}[{i}]'))
     return errors
 
-def validate(data, source=None):
-    spec = read_json(BASE/'schema/schema.json')['json_schema']['schema']
+def analysis_errors(data):
+    spec = read_json(BASE / "schema/schema.json")["json_schema"]["schema"]
+    # Previously saved passages have no question field.
+    if isinstance(data, dict):
+        data = {"questions": [], **data}
     errors = schema_errors(data, spec)
+    if errors:
+        return errors
+    paragraphs = split_paragraphs(data["text"]["passage"])
+    seen = set()
+    for index, item in enumerate(data["questions"]):
+        prefix = f"questions[{index}]"
+        if not item["id"].strip() or item["id"] in seen:
+            errors.append(f"{prefix}: 設問IDが空または重複しています。")
+        seen.add(item["id"])
+        if not item["pages"] or min(item["pages"]) < 1:
+            errors.append(f"{prefix}: 画像ページは1以上で指定してください。")
+        choices = [choice["id"] for choice in item["choices"]]
+        if len(choices) != len(set(choices)) or any(not key.strip() for key in choices):
+            errors.append(f"{prefix}: 選択肢IDが空または重複しています。")
+        answer = item["answer"]
+        ids = answer["choice_ids"]
+        explained = [entry["choice_id"] for entry in item["choice_explanations"]]
+        for refs in (ids, explained):
+            if len(set(refs)) != len(refs) or not set(refs).issubset(choices):
+                errors.append(f"{prefix}: 選択肢への参照が不正です。")
+        if answer["status"] == "unresolved":
+            if ids or answer["text"].strip() or not any(note.strip() for note in item["review_notes"]):
+                errors.append(f"{prefix}: 未確定時は解答を空にし、確認事項を記入してください。")
+        else:
+            if not (ids or answer["text"].strip()) or not any(step.strip() for step in item["solution_steps"]):
+                errors.append(f"{prefix}: 解答と解法が必要です。")
+            if answer["status"] == "official" and not answer["source"].strip():
+                errors.append(f"{prefix}: 公式解答の出典が必要です。")
+            if item["format"] == "single_choice" and len(ids) != 1:
+                errors.append(f"{prefix}: 単一選択の正答は1つです。")
+            if item["format"] == "multiple_choice" and not ids:
+                errors.append(f"{prefix}: 選択した記号が必要です。")
+            if item["format"] == "ordering" and set(ids) != set(choices):
+                errors.append(f"{prefix}: 整序の記号が不足しています。")
+        for evidence in item["evidence"]:
+            number = evidence["paragraph"]
+            quote = evidence["quote"]
+            if not 1 <= number <= len(paragraphs) or not quote.strip() or quote not in paragraphs[number - 1]:
+                errors.append(f"{prefix}: 根拠の引用と段落が一致しません。")
+    return errors
+
+
+def validate(data, source=None):
+    errors = analysis_errors(data)
     if errors:
         return errors
     passage = data['text']['passage']

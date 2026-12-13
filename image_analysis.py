@@ -35,17 +35,37 @@ def prepare_pages(files):
     return pages
 
 
-def review_analysis(row, key, save):
+def review_analysis(row, key, save, page_count):
     raw = st.text_area("解析JSON（修正可）", json_text(row), height=220, key="image_json_" + key)
     try:
         candidate = model_json(raw)
         errors = validate(candidate)
+        if not errors and "questions" not in candidate:
+            errors.append("questions がありません。設問がない画像では [] を指定してください。")
+        if not errors and any(page > page_count for q in candidate["questions"] for page in q["pages"]):
+            errors.append("設問のページ番号が添付枚数を超えています。")
     except (ValueError, RecursionError) as exc:
         st.error(str(exc))
         return
     if errors:
         st.error("\n".join(errors[:20]))
         return
+    for question in candidate["questions"]:
+        status = {"official": "公式解答", "proposed": "AI解答例", "unresolved": "未確定"}
+        answer = question["answer"]
+        with st.expander(f"{question['number']} ｜ {question['format']} ｜ {status[answer['status']]}"):
+            st.text(question["prompt"])
+            for choice in question["choices"]:
+                st.text(f"{choice['id']}　{choice['text']}")
+            st.text("解答　" + " ".join(answer["choice_ids"] + [answer["text"]]))
+            for item in question["evidence"]:
+                st.text(f"第{item['paragraph']}段落　{item['quote']}")
+            for step, explanation in enumerate(question["solution_steps"], 1):
+                st.text(f"{step}. {explanation}")
+            for item in question["choice_explanations"]:
+                st.text(f"{item['choice_id']}　{item['explanation']}")
+            for note in question["review_notes"]:
+                st.warning(note)
     st.download_button("解析JSONを保存", raw, "analysis.json", mime="application/json", key="json_" + key)
     digest = sha256(raw.encode()).hexdigest()
     checked = st.checkbox("画像と英文・出典を照合し、選択中のDBに未監査として登録する",
@@ -99,4 +119,4 @@ def image_screen(db_path, save):
             st.text(content.get("passage", ""))
             st.text(content.get("jp_translation", ""))
         key = sha256(str((db_path, index, job[2])).encode()).hexdigest()
-        review_analysis(row, key, save)
+        review_analysis(row, key, save, len(uploads))

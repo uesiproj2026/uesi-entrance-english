@@ -54,9 +54,13 @@ py -3.14 -m venv .venv
 3. **AI連携 → 採点データ検証**
    教材の `grading.json` を貼り付けます。任意で `source_profile.json` と `metadata.json` を添えると、教材IDと対象設定を照合します。採点JSONは v1.1.0 と旧 v1.0.0 に対応します。標準の納品は採点JSON、出題プロファイル、メタデータ、問題PDF、解答用紙PDF、解説PDFの6点です。出力したPDFと採点データの照合、訳・正答・採点基準の確認は講師が行います。
 
+## 画像の設問と解法
+
+小問ごとに番号・掲載ページ・形式・指示文・条件・選択肢を記録します。解答の区分は `official`（添付された公式解答と照合）、`proposed`（AI解答例）、`unresolved`（未確定）です。`evidence` は段落番号と引用、`solution_steps` は学習者向けの解法、`choice_explanations` は選択肢別の解説です。引用と段落の一致や記号の存在を検証します。公式解答の出典と解法の正確さは登録前に画像と照合してください。
+
 ## データ仕様と既存DB
 
-- [本文解析スキーマ](schema/schema.json) は `meta`、`text`、`structure`、`grammar_analysis`、`vocab_analysis`、`exam_intent` の6キーです。新規解析の `tag_ver2` と作問時の `skills.rg_tags` は [RGL](schema/tag_system.txt) を使います。JSONL出力と作問資料にはタグ表にあるコードだけを含めます。
+- [本文解析スキーマ](schema/schema.json) は `meta`、`text`、`structure`、`grammar_analysis`、`vocab_analysis`、`exam_intent` の6キーに、画像から採録した設問配列 `questions` が加わります。英文のみの場合は空配列です。旧6キーのJSONも読み込めます。新規解析の `tag_ver2` と作問時の `skills.rg_tags` は [RGL](schema/tag_system.txt) を使います。JSONL出力と作問資料にはタグ表にあるコードだけを含めます。
 - 「新規解析(JSON)」では従来どおり単一JSONを直接追加・更新できます。「閲覧」「DB編集」「文法抜粋」「語彙一覧」「JSONL書き出し」も利用できます。同じ出典・年度・テーマ・文章タイプの再登録は、上書きを指定した場合に更新します。
 - 既定DBは `app.py` と同じ場所の `english_kb.sqlite` です。既存ファイルを `user_dbs/` に置くと、サイドバーで選べます。別の場所を使用する場合は、起動前に環境変数 `UESI_DB_PATH` と `UESI_DB_DIR` を設定できます。
 - SQLiteのバックアップと復元はアプリの停止中に行います。JSONLは本文解析の交換形式です。ローカルの本文ID、確認状態、再利用メモの完全なバックアップにはSQLiteを使用してください。

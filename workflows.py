@@ -191,7 +191,7 @@ def university_profile(name, profile_id, rows):
     groups = {key: Counter() for key in (
         "text_types", "topics", "grammar_tags",
         "paragraph_roles", "logic_relations", "keywords", "collocations",
-        "estimated_question_types",
+        "observed_question_formats", "estimated_question_types",
     )}
     for value, location in rows:
         meta = value["meta"]
@@ -223,6 +223,8 @@ def university_profile(name, profile_id, rows):
         ):
             count_strings(groups[group], (item.get(field)
                           for item in object_items(object_field(value, section), key)))
+        count_strings(groups["observed_question_formats"],
+                      (item.get("format") for item in object_items(value, "questions")))
         question_types = object_field(value, "exam_intent").get("likely_question_types")
         if isinstance(question_types, list):
             count_strings(groups["estimated_question_types"], question_types)
@@ -310,7 +312,12 @@ def prepare_generation(records, reports, source_targets, mode, raw_weights, dime
             raise ValueError("ハイブリッド型では全対象を参照し、異なる参照先の組合せを2種類以上指定してください。")
         refs_by_dimension = {dim: [ids[name] for name in refs] for dim, refs in dimensions.items()}
     else:
-        refs_by_dimension = {dim: list(ids.values()) if dim != "question_format" else []
+        observed_ids = [
+            ids[name] for name in names
+            if any(item.get("format") and item["format"] != "unknown"
+                   for row, _ in groups[name] for item in object_items(row, "questions"))
+        ]
+        refs_by_dimension = {dim: list(ids.values()) if dim != "question_format" else observed_ids
                              for dim in DIMENSIONS}
     request = {
         "tag_system": "RGL", "generation_mode": mode, "exam_category": "high_school" if high_school else "university",

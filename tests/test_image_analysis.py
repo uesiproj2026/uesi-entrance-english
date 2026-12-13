@@ -12,6 +12,7 @@ from validation import read_json
 class ImageTests(unittest.TestCase):
     def test_upload_and_review(self):
         fixture = read_json(Path(__file__).parent / "fixtures/analysis.json")
+        fixture["questions"] = []
         app = AppTest.from_string("""
 import streamlit as st
 from image_analysis import image_screen

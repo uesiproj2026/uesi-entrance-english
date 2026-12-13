@@ -9,7 +9,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import pandas as pd
 import streamlit as st
 
-from validation import grammar_tags
+from validation import analysis_errors, grammar_tags
 from workflow_ui import render_workflows
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -356,8 +356,8 @@ def build_unified_json(
         "word_count": str(passage["word_count"]) if passage["word_count"] else "",
         "text_type": passage["text_type"] or "",
     }
-    if isinstance(meta_extra, dict):
-        meta = {key: meta[key] for key in meta}
+    if not isinstance(meta_extra, dict):
+        meta_extra = {}
 
     text = {
         "passage": passage["passage_en"] or "",
@@ -441,6 +441,7 @@ def build_unified_json(
         "structure": structure,
         "grammar_analysis": grammar_analysis,
         "vocab_analysis": vocab_analysis,
+        **({"questions": meta_extra["questions"]} if "questions" in meta_extra else {}),
         "related_sources": [],
         "exam_intent": exam_intent,
         "reuse_notes": reuse_notes_obj,
@@ -736,11 +737,9 @@ def load_unified_json(passage_id: int) -> Dict[str, Any]:
         "word_count": str(p["word_count"]) if p["word_count"] is not None else "",
         "text_type": p["text_type"] or "",
     }
-    try:
-        meta_json = json.loads(p["meta_json"]) if p["meta_json"] else {}
-        pass  # SQL columns are authoritative for the six canonical metadata fields.
-    except Exception:
-        pass
+    meta_extra = safe_load_json(p["meta_json"], {})
+    if not isinstance(meta_extra, dict):
+        meta_extra = {}
 
     text = {"passage": p["passage_en"] or "", "jp_translation": p["passage_jp"] or ""}
 
@@ -805,7 +804,7 @@ def load_unified_json(passage_id: int) -> Dict[str, Any]:
         SELECT word, level, note_jp
         FROM vocab_keywords
         WHERE passage_id=?
-        ORDER BY word
+        ORDER BY id
         """,
         (passage_id,),
     ).fetchall()
@@ -819,7 +818,7 @@ def load_unified_json(passage_id: int) -> Dict[str, Any]:
         SELECT expr, note_jp
         FROM vocab_collocations
         WHERE passage_id=?
-        ORDER BY expr
+        ORDER BY id
         """,
         (passage_id,),
     ).fetchall()
@@ -867,6 +866,7 @@ def load_unified_json(passage_id: int) -> Dict[str, Any]:
         "structure": {"paragraph_roles": paragraph_roles, "logic_relations": logic_relations},
         "grammar_analysis": grammar_analysis,
         "vocab_analysis": vocab_analysis,
+        **({"questions": meta_extra["questions"]} if "questions" in meta_extra else {}),
         "related_sources": [],
         "exam_intent": exam_intent,
         "reuse_notes": reuse_notes,
@@ -1008,13 +1008,11 @@ def strict_json_loads(value: str):
 
 
 def validate_import(obj):
-    from validation import schema_errors
-    schema = json.loads((BASE_DIR / "schema/schema.json").read_text(encoding="utf-8"))["json_schema"]["schema"]
     if not isinstance(obj, dict):
         raise ValueError("1件のJSONオブジェクトを入力してください。")
     # Legacy UI fields remain supported, but unrelated extra keys are rejected.
     core = {k: v for k, v in obj.items() if k not in ("related_sources", "reuse_notes")}
-    errors = schema_errors(core, schema)
+    errors = analysis_errors(core)
     if errors:
         raise ValueError("JSONの構造が不正です: " + "; ".join(errors[:8]))
     if obj.get("related_sources"):
@@ -1087,13 +1085,19 @@ def insert_or_update_unified_json(
                 was_update = True
 
         stored_meta = dict(meta)
-        if analysis_review is not None:
-            stored_meta["analysis_review"] = analysis_review
-        elif was_update:
+        if "questions" in obj:
+            stored_meta["questions"] = obj["questions"]
+        if was_update:
             row = cur.execute("SELECT meta_json FROM passages WHERE id=?", (passage_id,)).fetchone()
             previous = safe_load_json(row["meta_json"], {})
             if isinstance(previous, dict) and "analysis_review" in previous:
                 stored_meta["analysis_review"] = previous["analysis_review"]
+            if isinstance(previous, dict) and "questions" in previous and "questions" not in obj:
+                preserved = dict(obj, questions=previous["questions"])
+                validate_import(preserved)
+                stored_meta["questions"] = previous["questions"]
+        if analysis_review is not None:
+            stored_meta["analysis_review"] = analysis_review
         meta_json = json.dumps(stored_meta, ensure_ascii=False)
 
         if was_update:
@@ -1493,6 +1497,9 @@ def main():
                     else:
                         st.info("出題意図がありません。")
 
+                if isinstance(p["meta_json"], dict) and p["meta_json"].get("questions"):
+                    with st.expander("画像から読み取った設問・解法"):
+                        st.json(p["meta_json"]["questions"])
                 rn = detail["reuse_notes"]
                 if rn:
                     st.markdown("再利用メモ")
@@ -1570,6 +1577,7 @@ def main():
                         "vocab_analysis", {}
                     ).get("collocations", [])
                     st.session_state["edit_exam_intent"] = payload.get("exam_intent", {})
+                    st.session_state["edit_questions"] = payload.get("questions")
                     st.session_state["edit_reuse_notes"] = payload.get(
                         "reuse_notes", {"avoid_next_time": {"grammar": [], "topic": []}}
                     )
@@ -1822,6 +1830,11 @@ def main():
                     "topic": parse_list_field(avoid_topic),
                 }
 
+            questions = st.session_state.get("edit_questions")
+            if questions is not None:
+                with st.expander("設問・解法を編集"):
+                    questions_raw = st.text_area("設問JSON", json.dumps(questions, ensure_ascii=False, indent=2),
+                                                 height=300, key=f"edit_items_{selected_edit_id}")
             if st.button("変更を保存", key=f"save_edit_{selected_edit_id}"):
                 try:
                     exam_payload: Dict[str, Any] = {"why_this_text": "", "likely_question_types": []}
@@ -1843,6 +1856,8 @@ def main():
                         "exam_intent": exam_payload,
                         "reuse_notes": reuse_payload,
                     }
+                    if questions is not None:
+                        payload["questions"] = strict_json_loads(questions_raw)
                     passage_id, _ = insert_or_update_unified_json(
                         payload, int(selected_edit_id), replace_if_exists=True
                     )

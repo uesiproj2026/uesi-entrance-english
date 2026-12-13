@@ -233,6 +233,168 @@
             "why_this_text",
             "likely_question_types"
           ]
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "number": {
+                "type": "string"
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "single_choice",
+                  "multiple_choice",
+                  "true_false",
+                  "ordering",
+                  "fill_blank",
+                  "insertion",
+                  "short_answer",
+                  "translation",
+                  "summary",
+                  "writing",
+                  "other",
+                  "unknown"
+                ]
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "constraints": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "choices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "answer": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "official",
+                      "proposed",
+                      "unresolved"
+                    ]
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "choice_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "source",
+                  "choice_ids",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "paragraph": {
+                      "type": "integer"
+                    },
+                    "quote": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "paragraph",
+                    "quote"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "solution_steps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "choice_explanations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "choice_id": {
+                      "type": "string"
+                    },
+                    "explanation": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "choice_id",
+                    "explanation"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "review_notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "pages",
+              "format",
+              "prompt",
+              "constraints",
+              "choices",
+              "answer",
+              "evidence",
+              "solution_steps",
+              "choice_explanations",
+              "review_notes"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -241,7 +403,8 @@
         "structure",
         "grammar_analysis",
         "vocab_analysis",
-        "exam_intent"
+        "exam_intent",
+        "questions"
       ]
     }
   }
