@@ -39,7 +39,7 @@ def grading_fixture():
             "item_id": "Q01", "display_number": "1", "passage_id": None,
             "prompt": "Write the past tense of walk.", "max_points": 1,
             "type": "short_exact", "grading_mode": "deterministic",
-            "skills": {"primary": "GRAM_FORM", "secondary": [], "rg_tags": ["RG2-2b"]},
+            "skills": {"primary": "GRAM_FORM", "secondary": [], "rg_tags": ["RGL2-1"]},
             "evidence": [], "explanation": "規則動詞なので -ed を付けます。",
             "error_hypotheses": [], "notes": "", "accepted_answers": ["walked"],
             "normalization": ["trim"],
@@ -58,10 +58,9 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(json.loads(archive.read("analysis_request.json")), request)
         raw = "```json\n" + json.dumps(obj, ensure_ascii=False) + "\n```"
         self.assertEqual(check_analysis(model_json(raw), request), [])
-        obj["grammar_analysis"][0]["tag_ver2"] = ["RG1-1a: SV（自動詞文型）"]
-        self.assertIn("指定のタグ体系", check_analysis(obj, request)[0])
-        obj["grammar_analysis"][1]["tag_ver2"] = ["RG1-1c"]
-        self.assertEqual(check_analysis(obj, dict(request, tag_system="RG")), [])
+        invalid = copy.deepcopy(obj)
+        invalid["grammar_analysis"][0]["tag_ver2"] = ["RGL99-99"]
+        self.assertTrue(check_analysis(invalid, request))
         obj["text"]["passage"] += " It was useful."
         self.assertIn("text.passage: source mismatch", check_analysis(obj, request))
 

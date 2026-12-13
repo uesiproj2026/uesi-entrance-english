@@ -2,7 +2,6 @@
 import argparse
 from decimal import Decimal
 from functools import lru_cache
-import re
 import sys
 from pathlib import Path
 from jsonschema import Draft202012Validator
@@ -59,15 +58,12 @@ def grading_schema():
     return Draft202012Validator(schema)
 
 
-def validate(data, rg_text=None):
+def validate(data):
     errors = [f'{e.json_path}: {e.message}' for e in grading_schema().iter_errors(data)]
     if errors:
         return errors
-    if rg_text is None:
-        rg_text = (HERE / 'schema/tag_system_rg.txt').read_text(encoding='utf-8')
     if data['schema_version'] == '1.1.0':
         errors.extend(validate_target(data['target']))
-    rg = set(re.findall(r'^\s*(RG\d+-\d+[a-z]+)\s*:', rg_text, re.M))
     seen = set()
     def unique(value):
         if value in seen:
@@ -91,9 +87,6 @@ def validate(data, rg_text=None):
                 errors.append(f'{iid}: unknown evidence reference')
         if i['skills']['primary'] in i['skills']['secondary']:
             errors.append(f'{iid}: duplicate primary skill')
-        for t in i['skills']['rg_tags']:
-            if t not in rg:
-                errors.append(f'{iid}: unknown RG tag {t}')
         if 'choices' in i:
             ids = [c['choice_id'] for c in i['choices']]
             correct = set(i['correct_ids'])

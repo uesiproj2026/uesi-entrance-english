@@ -4,3 +4,4 @@ pandas==3.0.6
 jsonschema==4.26.0
 markdown-it-py==4.3.0
 PyMuPDF==2.2
+Pillow==12.3.0

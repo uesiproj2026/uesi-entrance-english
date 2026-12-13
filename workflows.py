@@ -29,12 +29,11 @@ ANALYSIS_FILES = (
     "analysis/analysis_prompt_ex.md",
     "schema/schema.json",
     "schema/tag_system.txt",
-    "schema/tag_system_rg.txt",
 )
 GENERATION_FILES = (
     "analysis/generate_prompt_ex.md",
     "schema/grading.schema.json",
-    "schema/tag_system_rg.txt",
+    "schema/tag_system.txt",
 )
 
 
@@ -60,6 +59,8 @@ def make_zip(paths, attachments):
 
 
 def analysis_request(passage, source_exam, year, level, tag_system):
+    if tag_system != "RGL":
+        raise ValueError("RGLを指定してください。")
     if not passage.strip():
         raise ValueError("確認済みの英文を入力してください。")
     if year and not re.fullmatch(r"[0-9]{4}", year):
@@ -82,10 +83,6 @@ def check_analysis(data, request):
     for key, value in request["meta"].items():
         if data["meta"][key] != value:
             errors.append(f"meta.{key}: 依頼時の値と一致しません。")
-    for index, item in enumerate(data["grammar_analysis"]):
-        if any(grammar_tags()[tag].startswith("RGL") != (request["tag_system"] == "RGL")
-               for tag in item["tag_ver2"]):
-            errors.append(f"grammar_analysis[{index}].tag_ver2: 指定のタグ体系と一致しません。")
     return errors
 
 
@@ -151,7 +148,7 @@ def distribution(values):
 def university_profile(name, profile_id, rows):
     refs, word_counts, paragraph_counts = [], [], []
     groups = {key: Counter() for key in (
-        "text_types", "topics", "grammar_tags", "unrecognized_grammar_tags",
+        "text_types", "topics", "grammar_tags",
         "paragraph_roles", "logic_relations", "keywords", "collocations",
         "estimated_question_types",
     )}
@@ -175,11 +172,8 @@ def university_profile(name, profile_id, rows):
             tags = item.get("tag_ver2")
             if isinstance(tags, list):
                 for tag in set(t for t in tags if isinstance(t, str) and t.strip()):
-                    code = grammar_tags().get(tag)
-                    if code:
-                        groups["grammar_tags"][code] += 1
-                    else:
-                        groups["unrecognized_grammar_tags"][tag] += 1
+                    if tag in grammar_tags():
+                        groups["grammar_tags"][tag] += 1
         for section, key, field, group in (
             ("structure", "paragraph_roles", "role", "paragraph_roles"),
             ("structure", "logic_relations", "type", "logic_relations"),
@@ -254,6 +248,14 @@ def prepare_generation(records, reports, source_targets, mode, raw_weights, dime
             excluded.append({**location, "reason": "duplicate_source_year_passage"})
             continue
         seen.add(identity)
+        # Keep the original database and uploaded records intact.
+        value = dict(value)
+        value["grammar_analysis"] = [
+            dict(item, tag_ver2=[tag for tag in item["tag_ver2"]
+                                 if isinstance(tag, str) and tag in grammar_tags()]
+                 if isinstance(item.get("tag_ver2"), list) else [])
+            for item in object_items(value, "grammar_analysis")
+        ]
         selected.append(value)
         groups[name].append((value, {**location, "references_jsonl_line": len(selected)}))
     missing_sources = set(source_targets).difference(location["source_exam"] for _, location in records)
@@ -270,7 +272,7 @@ def prepare_generation(records, reports, source_targets, mode, raw_weights, dime
         refs_by_dimension = {dim: list(ids.values()) if dim != "question_format" else []
                              for dim in DIMENSIONS}
     request = {
-        "generation_mode": mode, "exam_category": "high_school" if high_school else "university",
+        "tag_system": "RGL", "generation_mode": mode, "exam_category": "high_school" if high_school else "university",
         "target_universities": names, "fusion_weights": weights, "weight_policy": weight_policy,
         "dimension_profile_ids": refs_by_dimension,
         "deliverable": "material_only" if material_only else "full_set",

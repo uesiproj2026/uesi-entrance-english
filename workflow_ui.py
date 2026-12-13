@@ -6,6 +6,7 @@ import json
 
 from codex_workflow import DOCUMENTS, parse_material, run_codex
 from exam_pdf import markdown_pdf
+from image_analysis import image_screen
 
 import streamlit as st
 
@@ -27,6 +28,8 @@ def show_errors(errors):
 
 
 def analysis_screen(db_path, save):
+    image_screen(db_path, save)
+    st.subheader('英文を入力して解析')
     st.caption("Codex CLIで解析するか、依頼ZIPを外部AIに渡せます。実行時は入力英文がCodexに送信されます。")
     passage = st.text_area("確認済みの英文", height=170, key="ai_passage")
     a, b, c = st.columns([3, 1, 2])
@@ -35,8 +38,8 @@ def analysis_screen(db_path, save):
     levels = read_json(BASE / "schema/schema.json")["json_schema"]["schema"]
     levels = levels["properties"]["meta"]["properties"]["level_tag"]["enum"]
     level = c.selectbox("レベル", levels, key="ai_level")
-    tags = st.selectbox("文法タグ体系", ["RGL", "RG"], key="ai_tags",
-                        format_func=lambda value: "RGL（軽量）" if value == "RGL" else "RG（詳細）")
+    tags = "RGL"
+    st.caption("文法タグは RGL（RG_LITE_V1）で出力します。")
     request = None
     if passage.strip():
         try:

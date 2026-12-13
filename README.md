@@ -8,6 +8,7 @@
 
 [Codex CLI](https://developers.openai.com/codex/cli/) を導入し、アプリを起動する端末で `codex login` と `codex login status` を実行します。CLIには `--ephemeral` と `--ignore-user-config` を使える版が必要です。
 
+- 「AI連携 → 英文解析」の「過去問の画像」にPNG・JPEG・WebPを添付すると、Codexに自動送信して大問ごとに英文・和訳・解析JSONを表示します。続きのページは読む順にまとめて選択します（8枚、計30 MB、各2500万画素まで）。画像と照合後にJSONを修正・保存し、必要な大問だけDBに登録できます。
 - 「AI連携 → 英文解析」で出典・年度・レベル・英文を入力し、「Codexで英文を解析」を押します。返答は入力欄に入り、原文との照合後に内容を確認して登録できます。
 - 「予想問題作成」で出典・対象名と条件を選び、「Codexで作問」を押します。選択資料と内部指示を一時フォルダーに展開し、読み取り専用の `codex exec` を起動します。入力英文や参照資料はCodexに送信されます。実行上限は1回20分です。
 - 「原稿編集・PDF出力」で、問題・解答用紙・解答解説をそれぞれ編集し、Markdownを保存するか「PDFを作成」からA4版を保存します。自由原稿には手元のMarkdownを貼り付けられます。見出し・表・リスト・太字を使用できます。HTMLと画像の埋め込みは対象外です。
@@ -47,7 +48,7 @@ py -3.14 -m venv .venv
 
 ## データ仕様と既存DB
 
-- [本文解析スキーマ](schema/schema.json) は `meta`、`text`、`structure`、`grammar_analysis`、`vocab_analysis`、`exam_intent` の6キーです。文法タグは [RGL](schema/tag_system.txt) と [RG](schema/tag_system_rg.txt) から選べます。既存タグはJSONLに原表記で出力します。採点JSONの文法コードはRGです。アプリはタグを機械変換しません。
+- [本文解析スキーマ](schema/schema.json) は `meta`、`text`、`structure`、`grammar_analysis`、`vocab_analysis`、`exam_intent` の6キーです。新規解析の `tag_ver2` と作問時の `skills.rg_tags` は [RGL](schema/tag_system.txt) を使います。JSONL出力と作問資料にはタグ表にあるコードだけを含めます。
 - 「新規解析(JSON)」では従来どおり単一JSONを直接追加・更新できます。「閲覧」「DB編集」「文法抜粋」「語彙一覧」「JSONL書き出し」も利用できます。同じ出典・年度・テーマ・文章タイプの再登録は、上書きを指定した場合に更新します。
 - 既定DBは `app.py` と同じ場所の `english_kb.sqlite` です。既存ファイルを `user_dbs/` に置くと、サイドバーで選べます。別の場所を使用する場合は、起動前に環境変数 `UESI_DB_PATH` と `UESI_DB_DIR` を設定できます。
 - SQLiteのバックアップと復元はアプリの停止中に行います。JSONLは本文解析の交換形式です。ローカルの本文ID、確認状態、再利用メモの完全なバックアップにはSQLiteを使用してください。

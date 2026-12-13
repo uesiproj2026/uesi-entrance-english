@@ -33,14 +33,8 @@ def split_paragraphs(passage):
 @lru_cache(maxsize=1)
 def grammar_tags():
     rgl_text = (BASE / 'schema/tag_system.txt').read_text(encoding='utf-8')
-    rg_text = (BASE / 'schema/tag_system_rg.txt').read_text(encoding='utf-8')
-    rgl = re.findall(r'^\[(RGL\d+-\d+)\]', rgl_text, re.M)
-    rg = re.findall(r'^\s*(RG\d+-\d+[a-z]+):[^\S\n]*(\S[^\n]*)$', rg_text, re.M)
-    tags = {code: code for code in rgl}
-    for code, label in rg:
-        tags[code] = code
-        tags[f'{code}: {label.strip()}'] = code
-    return tags
+    return frozenset(re.findall(r'^\[(RGL\d+-\d+)\]', rgl_text, re.M))
+
 
 def schema_errors(value, spec, path='$'):
     errors = []
@@ -94,7 +88,7 @@ def validate(data, source=None):
         if span in spans: errors.append(f'grammar_analysis[{i}]: duplicate quote')
         spans.add(span)
         if any(tag not in tags for tag in item['tag_ver2']): errors.append(f'grammar_analysis[{i}]: unknown/noncanonical tag')
-        codes = [tags.get(tag, tag) for tag in item['tag_ver2']]
+        codes = item['tag_ver2']
         if len(codes) != len(set(codes)): errors.append(f'grammar_analysis[{i}]: duplicate tag')
         if item['difficulty'] != level: errors.append(f'grammar_analysis[{i}]: level mismatch')
     seen = set()

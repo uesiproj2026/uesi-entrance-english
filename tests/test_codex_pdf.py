@@ -28,6 +28,6 @@ class IntegrationTests(unittest.TestCase):
             Path(args[args.index("-o") + 1]).write_text("{}")
             return CompletedProcess(args, 0)
         run.side_effect = execute
-        request = analysis_request("Hello.", "練習", "", "[HS]", "RG")
+        request = analysis_request("Hello.", "練習", "", "[HS]", "RGL")
         self.assertEqual(json.loads(run_codex(analysis_package(request))), {})
         self.assertFalse(Path(run.call_args.kwargs["cwd"]).exists())

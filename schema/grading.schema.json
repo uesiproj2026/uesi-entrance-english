@@ -426,7 +426,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^RG[0-9]+-[0-9]+[a-z]+$"
+            "enum": ["RGL1-1", "RGL1-2", "RGL1-3", "RGL1-4", "RGL2-1", "RGL2-2", "RGL2-3", "RGL2-4", "RGL2-5", "RGL3-1", "RGL3-2", "RGL3-3", "RGL3-4", "RGL4-1", "RGL4-2", "RGL4-3", "RGL4-4", "RGL4-5", "RGL5-1", "RGL5-2", "RGL5-3", "RGL5-4", "RGL5-5", "RGL6-1", "RGL6-2", "RGL6-3", "RGL6-4", "RGL6-5"]
           },
           "minItems": 0,
           "uniqueItems": true

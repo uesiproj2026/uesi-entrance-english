@@ -9,6 +9,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import pandas as pd
 import streamlit as st
 
+from validation import grammar_tags
 from workflow_ui import render_workflows
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -16,9 +17,6 @@ DB_PATH = os.environ.get("UESI_DB_PATH", str(BASE_DIR / "english_kb.sqlite"))
 DB_DIR = os.environ.get("UESI_DB_DIR", str(BASE_DIR / "user_dbs"))
 ALL_OPTION = "（全て）"
 NONE_OPTION = "（指定なし）"
-# `schema/tag_system.txt` defines the current lightweight grammar tags as `RGLx-y`.
-# Keep the existing extraction logic and also continue to accept legacy `RGx-y`.
-TAG_CODE_RE = re.compile(r"RG(?:L)?\d+-\d+[a-z]?", re.IGNORECASE)
 
 SCHEMA_SQL = """
 PRAGMA foreign_keys = ON;
@@ -192,11 +190,7 @@ def parse_tag_json(tag_json: Optional[str]) -> List[str]:
 
 
 def extract_tag_codes(raw_tags: Iterable[str]) -> List[str]:
-    codes: List[str] = []
-    for tag in raw_tags:
-        for code in TAG_CODE_RE.findall(str(tag)):
-            codes.append(code.upper())
-    return codes
+    return [tag for tag in raw_tags if isinstance(tag, str) and tag in grammar_tags()]
 
 
 def normalize_tag_codes(tag_json: Optional[str]) -> List[str]:
@@ -394,7 +388,7 @@ def build_unified_json(
     grammar_analysis = [
         {
             "span_en": r["span_en"] or "",
-            "tag_ver2": safe_load_json(r["tag_json"], []),
+            "tag_ver2": extract_tag_codes(parse_tag_json(r["tag_json"])),
             "explanation_jp": r["explanation_jp"] or "",
             "difficulty": r["difficulty"] or "",
         }
