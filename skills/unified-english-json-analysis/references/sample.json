@@ -1,0 +1,60 @@
+{
+  "meta": {
+    "source_exam": "オリジナルサンプル",
+    "year": "",
+    "level_tag": "[HS-ADV]",
+    "topic": "文脈を利用した語彙学習",
+    "word_count": "23",
+    "text_type": "説明文"
+  },
+  "text": {
+    "passage": "Some students learn new words by reading stories. When a word appears several times, they can often infer its meaning from the context.",
+    "jp_translation": "物語を読むことで新しい単語を覚える生徒もいる。単語が何度か出てくると、生徒は文脈からその意味を推測できることが多い。"
+  },
+  "structure": {
+    "paragraph_roles": [
+      {
+        "p": 1,
+        "role": "具体的な学習方法の説明",
+        "summary_en": "Reading stories helps students infer the meanings of repeated words from context.",
+        "summary_jp": "物語に繰り返し現れる単語の意味を文脈から推測できることを説明している。"
+      }
+    ],
+    "logic_relations": []
+  },
+  "grammar_analysis": [
+    {
+      "span_en": "Some students learn new words by reading stories.",
+      "explanation_jp": "主節は Some students [S]＋learn [V]＋new words [O]。by reading stories は手段を示す前置詞句で、learn を修飾する。reading は by の目的語となる動名詞で、意味上の主語は students。",
+      "difficulty": "[HS-ADV]"
+    },
+    {
+      "span_en": "When a word appears several times, they can often infer its meaning from the context.",
+      "explanation_jp": "When から times までの時を表す副詞節が主節全体を修飾する。副詞節は a word [S]＋appears [V]、主節は they [S]＋can infer [V]＋its meaning [O]。often は頻度を示し、they は students、its は a word を指す。from the context は infer の推測根拠を示す。",
+      "difficulty": "[HS-ADV]"
+    }
+  ],
+  "vocab_analysis": {
+    "keywords": [
+      {
+        "word": "infer",
+        "level": "[HS-ADV]",
+        "note_jp": "手掛かりから推測する。本文では前後の文脈から意味を導くこと。"
+      }
+    ],
+    "collocations": [
+      {
+        "expr": "from the context",
+        "note_jp": "文脈から。推測の根拠を示す。"
+      }
+    ]
+  },
+  "exam_intent": {
+    "why_this_text": "語彙学習を題材とし、代名詞の指示と節の構造、具体的な読解方法の理解を問える。",
+    "likely_question_types": [
+      "内容一致問題",
+      "代名詞の指示内容",
+      "下線部和訳"
+    ]
+  }
+}
