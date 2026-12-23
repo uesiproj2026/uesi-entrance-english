@@ -4,6 +4,16 @@
 
 統一JSON変換AI v0.7.3+bundle.20261207 の解析手順と、入試予想問題生成GPT v0.4.0 の出題設計・採点規格を取り込んでいます。アプリからCodex CLIを起動して解析・作問できます。依頼ZIPによる手動連携も利用できます。
 
+## 独立した公開版・統一英文JSON解析スキル
+
+[統一英文JSON解析スキル（公開版 v1.0）](skills/unified-english-json-analysis/SKILL.md) は、AIエージェントで単独利用できるスキルです。フォルダー `skills/unified-english-json-analysis/` を参照し、`SKILL.md` と同梱の参照ファイルを一緒に利用してください。
+
+- [公開版JSON Schema](skills/unified-english-json-analysis/references/schema.json)
+- [構文解説要領](skills/unified-english-json-analysis/references/syntax-analysis.md)
+- [オリジナル英文の解析サンプル](skills/unified-english-json-analysis/references/sample.json)
+
+公開版では独自文法タグを廃止し、文法分析を自然言語で記述します。難度タグは維持します。既存アプリのデータ仕様とは異なる独立形式のため、変換せずに既存DBへ登録することは想定していません。既存アプリの解析・作問仕様は変更していません。
+
 ## Codex CLIで解析・作問する
 
 [Codex CLI](https://developers.openai.com/codex/cli/) を導入し、アプリを起動する端末で `codex login` と `codex login status` を実行します。CLIには `--ephemeral` と `--ignore-user-config` を使える版が必要です。
@@ -85,6 +95,6 @@ python -m unittest discover -s tests -v
 
 ## ライセンス
 
-本リポジトリのアプリ、検証ツール、公開用の解析・生成指示書（`analysis/`）、データ仕様・タグ体系（`schema/`）、テスト、同梱の自作サンプルは [MIT License](LICENSE) で提供します。
+本リポジトリのアプリ、検証ツール、公開用の解析・生成指示書（`analysis/`）、データ仕様・タグ体系（`schema/`）、公開版スキル（`skills/`）、テスト、同梱の自作サンプルは [MIT License](LICENSE) で提供します。
 
 利用者が取り込む入試過去問、第三者の文章・資料、既存のSQLiteや解析JSONなどに、このライセンスによる利用許諾は及びません。取り込んだ素材を出力に含める場合も、元の素材に適用される条件に従ってください。
