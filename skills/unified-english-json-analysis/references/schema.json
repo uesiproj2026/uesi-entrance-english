@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UESI Public Unified English Analysis v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_exam": {
+          "type": "string"
+        },
+        "year": {
+          "type": "string",
+          "pattern": "^(?:[0-9]{4})?$"
+        },
+        "level_tag": {
+          "type": "string",
+          "enum": [
+            "[HS]",
+            "[HS-ADV]",
+            "[PRIV]",
+            "[KKD-MARCH]",
+            "[N-KOKU]",
+            "[N-ADV]",
+            "[KYU-TEI]",
+            "[TK]",
+            "[MED]",
+            "[SKY]",
+            ""
+          ]
+        },
+        "topic": {
+          "type": "string"
+        },
+        "word_count": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "text_type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_exam",
+        "year",
+        "level_tag",
+        "topic",
+        "word_count",
+        "text_type"
+      ]
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "passage": {
+          "type": "string"
+        },
+        "jp_translation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "passage",
+        "jp_translation"
+      ]
+    },
+    "structure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paragraph_roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "p": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "role": {
+                "type": "string"
+              },
+              "summary_en": {
+                "type": "string"
+              },
+              "summary_jp": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "p",
+              "role",
+              "summary_en",
+              "summary_jp"
+            ]
+          }
+        },
+        "logic_relations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "from_p": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$"
+              },
+              "to_p": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "from_p",
+              "to_p",
+              "note"
+            ]
+          }
+        }
+      },
+      "required": [
+        "paragraph_roles",
+        "logic_relations"
+      ]
+    },
+    "grammar_analysis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "span_en": {
+            "type": "string"
+          },
+          "explanation_jp": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "[HS]",
+              "[HS-ADV]",
+              "[PRIV]",
+              "[KKD-MARCH]",
+              "[N-KOKU]",
+              "[N-ADV]",
+              "[KYU-TEI]",
+              "[TK]",
+              "[MED]",
+              "[SKY]",
+              ""
+            ]
+          }
+        },
+        "required": [
+          "span_en",
+          "explanation_jp",
+          "difficulty"
+        ]
+      }
+    },
+    "vocab_analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "word": {
+                "type": "string"
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "[HS]",
+                  "[HS-ADV]",
+                  "[PRIV]",
+                  "[KKD-MARCH]",
+                  "[N-KOKU]",
+                  "[N-ADV]",
+                  "[KYU-TEI]",
+                  "[TK]",
+                  "[MED]",
+                  "[SKY]",
+                  ""
+                ]
+              },
+              "note_jp": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "word",
+              "level",
+              "note_jp"
+            ]
+          }
+        },
+        "collocations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "expr": {
+                "type": "string"
+              },
+              "note_jp": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "expr",
+              "note_jp"
+            ]
+          }
+        }
+      },
+      "required": [
+        "keywords",
+        "collocations"
+      ]
+    },
+    "exam_intent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "why_this_text": {
+          "type": "string"
+        },
+        "likely_question_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "why_this_text",
+        "likely_question_types"
+      ]
+    }
+  },
+  "required": [
+    "meta",
+    "text",
+    "structure",
+    "grammar_analysis",
+    "vocab_analysis",
+    "exam_intent"
+  ]
+}
